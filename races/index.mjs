@@ -35,6 +35,8 @@ export const RACES = {
       processed: { ...poll(1000, 1000), blockhash: { keepMs: 0, commitment: 'processed' } }, finalized: { ...poll(1000, 1000), blockhash: { keepMs: 0, commitment: 'finalized' } },
     },
   },
+  // C11: transaction format, same work
+  format: { variants: { legacy: { ...poll(1000, 1000), format: 'legacy' }, v0: { ...poll(1000, 1000), format: 'v0' }, v1: { ...poll(1000, 1000), format: 'v1' } } },
   // C9
   fee: {
     variants: { none: { fee: { mode: 'none' } }, 'fixed-1000': { fee: { mode: 'fixed', price: 1000 } }, 'fixed-100000': { fee: { mode: 'fixed', price: 100_000 } }, median: {}, 'median-kept-60s': { fee: { mode: 'median', cap: 100_000, keepMs: 60_000 } } },
@@ -49,7 +51,7 @@ export const RACES = {
       'node-tester': { ...poll(1000, 2000), resendMs: 5000, heightFirstMs: 30_000, heightEveryMs: 10_000, timeoutMs: 180_000, fee: { mode: 'median', cap: 100_000, keepMs: 60_000 } },
       'node-manager': { ...poll(1000, 2000), resendMs: 5000, simulate: false, cu: { mode: 'none' }, fee: { mode: 'fixed', price: 5000 } },
       launchpad: { ...poll(1, 800), resendMs: 0, heightFirstMs: 800, heightEveryMs: 800, preflight: false, cu: { mode: 'none' }, fee: { mode: 'none' }, format: 'legacy' },
-      'daemon-go': { watch: 'both', firstMs: 1, everyMs: 500, resendMs: 2000, heightFirstMs: 500, heightEveryMs: 500, timeoutMs: 60_000, preflight: false, cu: { mode: 'sim', margin: 1.2, floor: 5000 } },
+      'daemon-go': { rest: false, watch: 'both', firstMs: 1, everyMs: 500, resendMs: 2000, heightFirstMs: 500, heightEveryMs: 500, timeoutMs: 60_000, preflight: false, cu: { mode: 'sim', margin: 1.2, floor: 5000 } },
       candidate: { ...poll(1000, 1000), resendMs: 4000, heightFirstMs: 25_000, heightEveryMs: 5000, simulate: true, preflight: false, blockhash: { keepMs: 10_000, commitment: 'confirmed' }, fee: { mode: 'median', cap: 100_000, keepMs: 60_000 } },
     },
   },

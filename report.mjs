@@ -15,7 +15,11 @@ for (const race of [...new Set(rows.map((r) => r.race))]) {
   }
   const fast = Math.min(...table.map((x) => x.med)), fast95 = Math.min(...table.map((x) => x.p95));
   const fit = table.filter((x) => !x.wrong && x.ok === x.n && x.med <= Math.max(fast * 1.25, fast + 250) && x.p95 <= fast95 * 1.5).sort((a, b) => a.credits + a.refused - b.credits - b.refused || a.kb - b.kb);
-  console.log(`\n### ${race} (${all.length} rows, ${all[0].at.slice(0, 16)} to ${all.at(-1).at.slice(0, 16)})\n`);
+  // A winner needs enough rows and a race that can tell variants apart.
+  const c = RACES[race]?.control, val = (name, key) => { const x = table.find((y) => y.v === name); return x && (key === 'ms.known' ? x.med : x.calls); };
+  const control = !c ? 'none' : (c[3] === 'higher' ? val(c[0], c[2]) > val(c[1], c[2]) : val(c[0], c[2]) < val(c[1], c[2])) ? `passed: ${c[0]} ${c[3]} than ${c[1]}` : `FAILED: ${c[0]} not ${c[3]} than ${c[1]}`;
+  const sure = Math.min(...table.map((x) => x.n)) >= 150 && !control.startsWith('FAILED');
+  console.log(`\n### ${race} (${all.length} rows, control ${control}${sure ? '' : ', TOO FEW ROWS OR NO CONTROL: no winner named'}, ${all[0].at.slice(0, 16)} to ${all.at(-1).at.slice(0, 16)})\n`);
   console.log('| Variant | n | reported ok | landed | wrong | unknown | median ms (95 % range) | 95 % | 99 % | calls | credits | refused | KB |\n|---|---|---|---|---|---|---|---|---|---|---|---|---|');
-  for (const x of table) console.log(`| ${x.v}${x === fit[0] ? ' **winner**' : ''} | ${x.n} | ${x.ok} | ${x.landed} | ${x.wrong} | ${x.unknown} | ${x.med} (${x.lo} to ${x.hi}) | ${x.p95} | ${x.p99} | ${x.calls.toFixed(2)} | ${x.credits.toFixed(2)} | ${x.refused.toFixed(2)} | ${x.kb.toFixed(1)} |`);
+  for (const x of table) console.log(`| ${x.v}${sure && x === fit[0] ? ' **winner**' : ''} | ${x.n} | ${x.ok} | ${x.landed} | ${x.wrong} | ${x.unknown} | ${x.med} (${x.lo} to ${x.hi}) | ${x.p95} | ${x.p99} | ${x.calls.toFixed(2)} | ${x.credits.toFixed(2)} | ${x.refused.toFixed(2)} | ${x.kb.toFixed(1)} |`);
 }
