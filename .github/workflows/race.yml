@@ -3,7 +3,7 @@ run-name: ${{ inputs.race }} on ${{ inputs.rpc }} x${{ inputs.lanes }}
 on:
   workflow_dispatch:
     inputs:
-      race: { required: true, default: confirm, description: 'a race, or kit-live' }
+      race: { required: true, default: confirm, description: 'a race, a list like "build:40 fee:40", or kit-live' }
       rounds: { required: true, default: '25' }
       lanes: { required: true, default: '4', description: at most 8 }
       rpc: { required: true, default: public, type: choice, options: [public, paid] }
@@ -41,7 +41,7 @@ jobs:
       - uses: actions/setup-node@v4
         with: { node-version: 22, cache: npm }
       - run: npm ci --silent
-      - run: node ${{ inputs.race == 'kit-live' && 'kit-live.mjs' || 'run.mjs' }} | tee -a "$GITHUB_STEP_SUMMARY"
+      - run: node ${{ inputs.race == 'kit-live' && 'kit-live.mjs' || contains(inputs.race, ':') && 'many.mjs' || 'run.mjs' }} | tee -a "$GITHUB_STEP_SUMMARY"
         shell: bash
         env:
           MINUTES: ${{ inputs.minutes }}
@@ -50,6 +50,7 @@ jobs:
           RPC_URL: ${{ inputs.rpc == 'paid' && secrets.PAID_RPC_URL || 'https://api.devnet.solana.com' }}
           WS_URL: ${{ inputs.rpc == 'paid' && secrets.PAID_WS_URL || '' }}
           RACE: ${{ inputs.race }}
+          RACES: ${{ inputs.race }}
           ROUNDS: ${{ inputs.rounds }}
           GAP_MS: ${{ inputs.gap }}
           LANE: ${{ matrix.lane }}
