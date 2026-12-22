@@ -1,0 +1,69 @@
+name: race
+run-name: ${{ inputs.race }} on ${{ inputs.rpc }} x${{ inputs.lanes }}
+on:
+  workflow_dispatch:
+    inputs:
+      race: { required: true, default: confirm }
+      rounds: { required: true, default: '25' }
+      lanes: { required: true, default: '4', description: at most 8 }
+      rpc: { required: true, default: public, type: choice, options: [public, paid] }
+      gap: { required: true, default: '7000' }
+      sol: { required: true, default: '0.03' }
+permissions: { contents: read }
+concurrency: { group: race, cancel-in-progress: false }
+env:
+  RUN: ${{ github.run_id }}
+  LANES: ${{ inputs.lanes }}
+jobs:
+  fund:
+    runs-on: ubuntu-latest
+    outputs: { lanes: '${{ steps.l.outputs.lanes }}' }
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with: { node-version: 22, cache: npm }
+      - run: npm ci --silent
+      - run: node money.mjs fund
+        env: { BENCH_KEY: '${{ secrets.BENCH_KEY }}', SOL: '${{ inputs.sol }}' }
+      - id: l
+        run: test "$LANES" -le 8 && echo "lanes=$(seq -s, 0 $((LANES-1)) | sed 's/^/[/;s/$/]/')" >> "$GITHUB_OUTPUT"
+      - uses: actions/upload-artifact@v4
+        with: { name: ledger-fund, path: out/ }
+  lane:
+    needs: fund
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+    strategy: { fail-fast: false, max-parallel: 8, matrix: { lane: '${{ fromJSON(needs.fund.outputs.lanes) }}' } }
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with: { node-version: 22, cache: npm }
+      - run: npm ci --silent
+      - run: node run.mjs
+        env:
+          BENCH_KEY: ${{ secrets.BENCH_KEY }}
+          RPC_URL: ${{ inputs.rpc == 'paid' && secrets.PAID_RPC_URL || 'https://api.devnet.solana.com' }}
+          WS_URL: ${{ inputs.rpc == 'paid' && secrets.PAID_WS_URL || '' }}
+          RACE: ${{ inputs.race }}
+          ROUNDS: ${{ inputs.rounds }}
+          GAP_MS: ${{ inputs.gap }}
+          LANE: ${{ matrix.lane }}
+      - if: always()
+        uses: actions/upload-artifact@v4
+        with: { name: 'rows-${{ matrix.lane }}', path: out/ }
+  finish:
+    needs: [fund, lane]
+    if: always() && needs.fund.result != 'skipped'
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with: { node-version: 22, cache: npm }
+      - run: npm ci --silent
+      - run: node money.mjs sweep
+        env: { BENCH_KEY: '${{ secrets.BENCH_KEY }}' }
+      - uses: actions/upload-artifact@v4
+        with: { name: ledger-sweep, path: out/ }
+      - uses: actions/download-artifact@v4
+        with: { pattern: 'rows-*', path: rows, merge-multiple: true }
+      - run: node report.mjs rows/*.jsonl | tee -a "$GITHUB_STEP_SUMMARY"
