@@ -41,6 +41,16 @@ export const RACES = {
   fee: {
     variants: { none: { fee: { mode: 'none' } }, 'fixed-1000': { fee: { mode: 'fixed', price: 1000 } }, 'fixed-100000': { fee: { mode: 'fixed', price: 100_000 } }, median: {}, 'median-kept-60s': { fee: { mode: 'median', cap: 100_000, keepMs: 60_000 } } },
   },
+  // C7: margin on real token work (new Token-2022 account + transfer, then back + close). Control: half the units must fail.
+  compute: {
+    work: 'token', control: ['half', 'plus-20', 'ok', 'lower'],
+    variants: Object.fromEntries([['half', 0.5], ['plus-0', 1], ['plus-10', 1.1], ['plus-20', 1.2], ['plus-50', 1.5]].map(([k, margin]) => [k, { ...poll(1000, 1000), preflight: false, cu: { mode: 'sim', margin, floor: 1 } }]).concat([['plus-0-add-300', { ...poll(1000, 1000), preflight: false, cu: { mode: 'sim', margin: 1, add: 300, floor: 1 } }], ['default-none', { ...poll(1000, 1000), preflight: false, cu: { mode: 'none' } }]])),
+  },
+  // The same four steps in one, two or four transactions
+  pack: {
+    work: 'token',
+    variants: { 'one-tx': { ...poll(1000, 1000), groups: [[0, 1, 2, 3]] }, 'two-tx': { ...poll(1000, 1000), groups: [[0, 1], [2, 3]] }, 'four-tx': { ...poll(1000, 1000), groups: [[0], [1], [2], [3]] } },
+  },
   // Whole practices of the apps, as settings (conflicts.md C1-C9)
   // Three transactions in a row, as a connect or a deploy does: what is shared shows here.
   apps: {

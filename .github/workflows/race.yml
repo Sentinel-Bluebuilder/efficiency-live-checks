@@ -3,10 +3,12 @@ run-name: ${{ inputs.race }} on ${{ inputs.rpc }} x${{ inputs.lanes }}
 on:
   workflow_dispatch:
     inputs:
-      race: { required: true, default: confirm }
+      race: { required: true, default: confirm, description: 'a race, or kit-live' }
       rounds: { required: true, default: '25' }
       lanes: { required: true, default: '4', description: at most 8 }
       rpc: { required: true, default: public, type: choice, options: [public, paid] }
+      minutes: { required: true, default: '30', description: kit-live only }
+      faults: { required: true, default: '0.25', description: kit-live only }
       gap: { required: true, default: '7000' }
       sol: { required: true, default: '0.03' }
 permissions: { contents: read }
@@ -32,15 +34,18 @@ jobs:
   lane:
     needs: fund
     runs-on: ubuntu-latest
-    timeout-minutes: 60
+    timeout-minutes: 355
     strategy: { fail-fast: false, max-parallel: 8, matrix: { lane: '${{ fromJSON(needs.fund.outputs.lanes) }}' } }
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4
         with: { node-version: 22, cache: npm }
       - run: npm ci --silent
-      - run: node run.mjs
+      - run: node ${{ inputs.race == 'kit-live' && 'kit-live.mjs' || 'run.mjs' }} | tee -a "$GITHUB_STEP_SUMMARY"
+        shell: bash
         env:
+          MINUTES: ${{ inputs.minutes }}
+          FAULTS: ${{ inputs.faults }}
           BENCH_KEY: ${{ secrets.BENCH_KEY }}
           RPC_URL: ${{ inputs.rpc == 'paid' && secrets.PAID_RPC_URL || 'https://api.devnet.solana.com' }}
           WS_URL: ${{ inputs.rpc == 'paid' && secrets.PAID_WS_URL || '' }}
@@ -66,4 +71,5 @@ jobs:
         with: { name: ledger-sweep, path: out/ }
       - uses: actions/download-artifact@v4
         with: { pattern: 'rows-*', path: rows, merge-multiple: true }
-      - run: node report.mjs rows/*.jsonl | tee -a "$GITHUB_STEP_SUMMARY"
+      - if: inputs.race != 'kit-live'
+        run: node report.mjs rows/*.jsonl | tee -a "$GITHUB_STEP_SUMMARY"

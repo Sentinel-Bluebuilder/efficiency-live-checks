@@ -1,0 +1,23 @@
+name: kit
+on: { workflow_dispatch: {}, push: { paths: ['kit/**'] } }
+permissions: { contents: read }
+concurrency: { group: kit, cancel-in-progress: true }
+jobs:
+  test:
+    name: ${{ matrix.os }} seed ${{ matrix.seed }}
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 25
+    strategy:
+      fail-fast: false
+      max-parallel: 5
+      matrix:
+        os: [ubuntu-latest]
+        seed: [1, 2, 3]
+        include: [{ os: windows-latest, seed: 4 }, { os: macos-latest, seed: 5 }]
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with: { node-version: 22 }
+      - run: npm test
+        working-directory: kit
+        env: { RUNS: '1500', SEED: '${{ matrix.seed }}' }

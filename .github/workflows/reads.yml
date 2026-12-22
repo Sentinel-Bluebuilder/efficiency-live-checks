@@ -1,0 +1,33 @@
+name: reads
+run-name: reads ${{ inputs.races }} on ${{ inputs.rpc }}
+on:
+  workflow_dispatch:
+    inputs:
+      races: { required: true, default: '["batch","size","find","pace","history"]' }
+      rounds: { required: true, default: '40' }
+      rpc: { required: true, default: public, type: choice, options: [public, paid] }
+      os: { required: true, default: ubuntu-latest }
+      gap: { required: true, default: '1500' }
+permissions: { contents: read }
+concurrency: { group: 'reads-${{ inputs.rpc }}', cancel-in-progress: false }
+jobs:
+  read:
+    runs-on: ${{ inputs.os }}
+    timeout-minutes: 60
+    strategy: { fail-fast: false, max-parallel: 3, matrix: { race: '${{ fromJSON(inputs.races) }}' } }
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with: { node-version: 22, cache: npm }
+      - run: npm ci --silent
+      - run: node reads.mjs
+        env:
+          RPC_URL: ${{ inputs.rpc == 'paid' && secrets.PAID_RPC_URL || 'https://api.devnet.solana.com' }}
+          RACE: ${{ matrix.race }}
+          ROUNDS: ${{ inputs.rounds }}
+          GAP_MS: ${{ inputs.gap }}
+          RUN: ${{ github.run_id }}
+      - run: node report.mjs out/*.jsonl | tee -a "$GITHUB_STEP_SUMMARY"
+        shell: bash
+      - uses: actions/upload-artifact@v4
+        with: { name: 'rows-${{ matrix.race }}', path: out/ }
