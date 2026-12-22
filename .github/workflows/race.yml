@@ -10,7 +10,7 @@ on:
       gap: { required: true, default: '7000' }
       sol: { required: true, default: '0.03' }
 permissions: { contents: read }
-concurrency: { group: race, cancel-in-progress: false }
+concurrency: { group: "race-${{ inputs.race }}-${{ inputs.rpc }}", cancel-in-progress: false }
 env:
   RUN: ${{ github.run_id }}
   LANES: ${{ inputs.lanes }}
